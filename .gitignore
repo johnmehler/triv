@@ -1,0 +1,10 @@
+node_modules
+build
+.svelte-kit
+.vite
+dist
+.vercel
+.wrangler
+.dev.vars
+*.log
+.DS_Store
