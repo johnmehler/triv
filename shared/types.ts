@@ -9,9 +9,13 @@ export interface TriviaQuestion {
 	fact?: string;
 }
 
+export type MediaKind = 'movie' | 'album';
+export type DeckCategory = 'all' | MediaKind;
+
 export interface RoomSettings {
 	questionCount: number;
 	timePerQuestionMs: number;
+	category?: DeckCategory;
 }
 
 export interface RoomPlayerPublic {

@@ -294,54 +294,98 @@ function loadTitleIndex() {
 	return map;
 }
 
-function loadManifestEntries() {
-	const manifestPath = path.join(root, 'posters', 'manifest.json');
+function loadManifestEntries(dirName, keyName = 'posters') {
+	const manifestPath = path.join(root, dirName, 'manifest.json');
 	if (!existsSync(manifestPath)) return null;
 	const raw = JSON.parse(readFileSync(manifestPath, 'utf8'));
-	if (!Array.isArray(raw.posters)) return null;
-	return new Map(raw.posters.map((poster) => [poster.file, poster]));
+	if (!Array.isArray(raw[keyName])) return null;
+	return new Map(raw[keyName].map((entry) => [entry.file, entry]));
 }
 
-/** Posters dropped in ./posters, skipping the sample inbox. */
+/** Posters dropped in ./posters and ./albums, skipping the sample inbox. */
 function loadLibrary() {
-	const dir = path.join(root, 'posters');
-	if (!existsSync(dir)) return [];
-	const titles = loadTitleIndex();
-	const manifest = loadManifestEntries();
-	const names = readdirSync(dir)
-		.filter((name) => EXT_RE.test(name))
-		.sort();
 	const posters = [];
 	const seen = new Set();
-	for (const name of names) {
-		const sourcePath = path.join(dir, name);
-		if (statSync(sourcePath).size < 8000) continue;
-		const fromManifest = manifest?.get(name);
-		const stem = name.replace(/\.[^.]+$/, '').replace(/^\d+-/, '');
-		const known = titles.get(stem);
-		const title = String(fromManifest?.title || known?.title || '').trim();
-		const yearValue = fromManifest?.year ?? known?.year ?? null;
-		const year = Number.isInteger(yearValue) ? yearValue : null;
-		if (!title) {
-			console.warn(`skip ${name}: no title`);
-			continue;
+
+	const movieDir = path.join(root, 'posters');
+	if (existsSync(movieDir)) {
+		const titles = loadTitleIndex();
+		const manifest = loadManifestEntries('posters', 'posters');
+		const names = readdirSync(movieDir)
+			.filter((name) => EXT_RE.test(name))
+			.sort();
+		for (const name of names) {
+			const sourcePath = path.join(movieDir, name);
+			if (statSync(sourcePath).size < 8000) continue;
+			const fromManifest = manifest?.get(name);
+			const stem = name.replace(/\.[^.]+$/, '').replace(/^\d+-/, '');
+			const known = titles.get(stem);
+			const title = String(fromManifest?.title || known?.title || '').trim();
+			const yearValue = fromManifest?.year ?? known?.year ?? null;
+			const year = Number.isInteger(yearValue) ? yearValue : null;
+			if (!title) {
+				console.warn(`skip ${name}: no title`);
+				continue;
+			}
+			const num = name.match(/^(\d+)-/);
+			const id = num ? `m${num[1]}` : stem.slice(0, 40);
+			if (!ID_RE.test(id) || seen.has(id)) {
+				console.warn(`skip ${name}: bad or duplicate id ${id}`);
+				continue;
+			}
+			seen.add(id);
+			posters.push({
+				id,
+				kind: 'movie',
+				title,
+				artist: null,
+				year,
+				aliases: aliasesFor(title),
+				file: name,
+				sourcePath
+			});
 		}
-		const num = name.match(/^(\d+)-/);
-		const id = num ? `m${num[1]}` : stem.slice(0, 40);
-		if (!ID_RE.test(id) || seen.has(id)) {
-			console.warn(`skip ${name}: bad or duplicate id ${id}`);
-			continue;
-		}
-		seen.add(id);
-		posters.push({
-			id,
-			title,
-			year,
-			aliases: aliasesFor(title),
-			file: name,
-			sourcePath
-		});
 	}
+
+	const albumDir = path.join(root, 'albums');
+	if (existsSync(albumDir)) {
+		const manifest = loadManifestEntries('albums', 'albums');
+		const names = readdirSync(albumDir)
+			.filter((name) => EXT_RE.test(name))
+			.sort();
+		for (const name of names) {
+			const sourcePath = path.join(albumDir, name);
+			if (statSync(sourcePath).size < 8000) continue;
+			const fromManifest = manifest?.get(name);
+			const stem = name.replace(/\.[^.]+$/, '').replace(/^\d+-/, '');
+			const title = String(fromManifest?.title || '').trim();
+			const artist = fromManifest?.artist ? String(fromManifest.artist).trim() : null;
+			const yearValue = fromManifest?.year ?? null;
+			const year = Number.isInteger(yearValue) ? yearValue : null;
+			if (!title) {
+				console.warn(`skip album ${name}: no title`);
+				continue;
+			}
+			const num = name.match(/^(\d+)-/);
+			const id = num ? `a${num[1]}` : `a-${stem}`.slice(0, 40);
+			if (!ID_RE.test(id) || seen.has(id)) {
+				console.warn(`skip album ${name}: bad or duplicate id ${id}`);
+				continue;
+			}
+			seen.add(id);
+			posters.push({
+				id,
+				kind: 'album',
+				title,
+				artist,
+				year,
+				aliases: [],
+				file: name,
+				sourcePath
+			});
+		}
+	}
+
 	return posters;
 }
 
@@ -360,17 +404,23 @@ function writeData(posters) {
 
 	const rows = installed
 		.map((poster) => {
-			return `\t{ id: ${tsString(poster.id)}, title: ${tsString(poster.title)}, year: ${
+			const kind = poster.kind ?? 'movie';
+			const artistPart = poster.artist ? `, artist: ${tsString(poster.artist)}` : '';
+			return `\t{ id: ${tsString(poster.id)}, kind: ${tsString(kind)}, title: ${tsString(poster.title)}${artistPart}, year: ${
 				poster.year == null ? 'null' : poster.year
 			}, aliases: ${tsString(poster.aliases)}, src: ${tsString(poster.src)} }`;
 		})
 		.join(',\n');
 
-	const source = `// Generated by scripts/install-posters.mjs. Drop images in posters/, then npm run posters.
+	const source = `// Generated by scripts/install-posters.mjs. Drop images in posters/ or albums/, then npm run posters.
+
+export type PosterKind = 'movie' | 'album';
 
 export interface Poster {
 	id: string;
+	kind: PosterKind;
 	title: string;
+	artist?: string;
 	year: number | null;
 	aliases: string[];
 	src: string;

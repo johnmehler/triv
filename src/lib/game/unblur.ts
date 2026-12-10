@@ -16,7 +16,7 @@ export class UnblurRenderer {
 	private padded: HTMLCanvasElement | null = null;
 	private scratch: HTMLCanvasElement | null = null;
 
-	load(image: HTMLImageElement): void {
+	load(image: HTMLImageElement, fit: 'cover' | 'contain' = 'cover'): void {
 		const source = document.createElement('canvas');
 		source.width = FRAME_W;
 		source.height = FRAME_H;
@@ -28,7 +28,8 @@ export class UnblurRenderer {
 		ctx.fillStyle = '#1c1915';
 		ctx.fillRect(0, 0, FRAME_W, FRAME_H);
 		if (iw > 0 && ih > 0) {
-			const scale = Math.max(FRAME_W / iw, FRAME_H / ih);
+			const scale =
+				fit === 'contain' ? Math.min(FRAME_W / iw, FRAME_H / ih) : Math.max(FRAME_W / iw, FRAME_H / ih);
 			const dw = iw * scale;
 			const dh = ih * scale;
 			ctx.drawImage(image, (FRAME_W - dw) / 2, (FRAME_H - dh) / 2, dw, dh);

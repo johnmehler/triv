@@ -13,6 +13,7 @@
 
 	interface Props {
 		src: string;
+		kind?: 'movie' | 'album';
 		/** Local-clock timestamp when the poster time runs out. */
 		deadlineTs: number;
 		timeMs: number;
@@ -36,6 +37,7 @@
 
 	let {
 		src,
+		kind = 'movie',
 		deadlineTs,
 		timeMs,
 		phase,
@@ -86,6 +88,7 @@
 	$effect(() => {
 		const el = canvas;
 		const imageSrc = src;
+		const imageKind = kind;
 		renderer = null;
 		if (!el || !imageSrc) return;
 
@@ -98,7 +101,7 @@
 		img.onload = () => {
 			if (dead) return;
 			const next = new UnblurRenderer();
-			next.load(img);
+			next.load(img, imageKind === 'album' ? 'contain' : 'cover');
 			renderer = next;
 			next.paint(el, progressNow());
 		};

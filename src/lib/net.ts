@@ -50,9 +50,27 @@ export function clearSavedRoom(): void {
 	}
 }
 
+const WORKER_HOST = 'triv.bogged.workers.dev';
+
+function isSameOriginWorker(): boolean {
+	const host = window.location.hostname;
+	return host === 'localhost' || host === '127.0.0.1' || host.endsWith('.workers.dev');
+}
+
+function apiUrl(path: string): string {
+	const base = import.meta.env.VITE_API_URL;
+	if (base) return `${base}${path}`;
+	return isSameOriginWorker() ? path : `https://${WORKER_HOST}${path}`;
+}
+
 function wsUrl(): string {
-	const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-	return `${proto}//${window.location.host}/ws`;
+	const envUrl = import.meta.env.VITE_WS_URL;
+	if (envUrl) return envUrl;
+	if (isSameOriginWorker()) {
+		const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+		return `${proto}//${window.location.host}/ws`;
+	}
+	return `wss://${WORKER_HOST}/ws`;
 }
 
 /**
@@ -68,7 +86,7 @@ export class RoomClient {
 	onClose: (() => void) | null = null;
 
 	static async createRoom(settings: RoomSettings): Promise<string> {
-		const res = await fetch('/api/rooms', {
+		const res = await fetch(apiUrl('/api/rooms'), {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ settings })

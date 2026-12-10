@@ -7,7 +7,7 @@
 	import { LocalGame, type LocalSnapshot } from '#lib/game/local';
 	import { RoomClient, loadSavedRoom, saveRoom, clearSavedRoom, type RoomPlayerInfo, type ServerMessage, type SavedRoom } from '#lib/net';
 	import { metrics } from '#lib/metrics';
-	import type { RoomSettings } from '../../shared/types';
+	import type { DeckCategory, RoomSettings } from '../../shared/types';
 
 	type Screen = 'menu' | 'local' | 'online';
 	type LocalMode = 'solo' | 'ai';
@@ -23,7 +23,7 @@
 		settings: RoomSettings;
 		index: number;
 		total: number;
-		poster: { id: string; src: string; title?: string; year?: number | null } | null;
+		poster: { id: string; kind?: 'movie' | 'album'; src: string; title?: string; year?: number | null } | null;
 		deadlineLocal: number;
 		timeMs: number;
 		locked: boolean;
@@ -52,6 +52,7 @@
 	let runStartTime = 0;
 
 	let name = $state('');
+	let category = $state<DeckCategory>('all');
 	let questionCount = $state(8);
 	let timePerQuestion = $state(20);
 	let savedRoom = $state<SavedRoom | null>(null);
@@ -101,7 +102,7 @@
 	});
 
 	function settings(): RoomSettings {
-		return { questionCount, timePerQuestionMs: timePerQuestion * 1000 };
+		return { questionCount, timePerQuestionMs: timePerQuestion * 1000, category };
 	}
 
 	function startLocal(mode: LocalMode) {
@@ -609,10 +610,12 @@
 	{/if}
 	<Menu
 		{name}
+		{category}
 		{questionCount}
 		{timePerQuestion}
 		{savedRoom}
 		onName={(v) => (name = v)}
+		onCategory={(v) => (category = v)}
 		onQuestionCount={(v) => (questionCount = v)}
 		onTimePerQuestion={(v) => (timePerQuestion = v)}
 		onSolo={() => startLocal('solo')}
@@ -632,6 +635,7 @@
 	{:else if localSnap.poster}
 		<Race
 			src={localSnap.poster.src}
+			kind={localSnap.poster.kind}
 			deadlineTs={localSnap.deadlineTs}
 			timeMs={localSnap.timeMs}
 			phase={localSnap.phase === 'question' ? 'answering' : 'reveal'}
@@ -691,6 +695,7 @@
 	{:else if online.poster}
 		<Race
 			src={online.poster.src}
+			kind={online.poster.kind}
 			deadlineTs={online.deadlineLocal}
 			timeMs={online.timeMs}
 			phase={online.phase === 'question' ? 'answering' : 'reveal'}

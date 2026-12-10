@@ -1,6 +1,7 @@
-import { POSTER_DATA, type Poster } from './poster-data.ts';
+import { POSTER_DATA, type Poster, type PosterKind } from './poster-data.ts';
+import type { DeckCategory } from './types.ts';
 
-export type { Poster };
+export type { Poster, PosterKind };
 export const POSTERS: readonly Poster[] = POSTER_DATA;
 export const POSTER_COUNT = POSTERS.length;
 
@@ -14,8 +15,9 @@ function shuffle<T>(arr: readonly T[]): T[] {
 }
 
 /** Distinct posters for one race. */
-export function pickPosters(count: number): Poster[] {
-	return shuffle(POSTERS).slice(0, Math.min(count, POSTERS.length));
+export function pickPosters(count: number, category: DeckCategory = 'all'): Poster[] {
+	const pool = category === 'all' ? POSTERS : POSTERS.filter((p) => p.kind === category);
+	return shuffle(pool).slice(0, Math.min(count, pool.length));
 }
 
 export interface ChoiceSet {
@@ -24,9 +26,11 @@ export interface ChoiceSet {
 	answer: number;
 }
 
-/** Four titles. The other three prefer films from about the same stretch of years. */
+/** Four titles. The other three prefer items of the same kind from about the same stretch of years. */
 export function makeChoices(poster: Poster, bank: readonly Poster[] = POSTERS): ChoiceSet {
-	const others = bank.filter((item) => item.id !== poster.id && item.title !== poster.title);
+	const others = bank.filter(
+		(item) => item.kind === poster.kind && item.id !== poster.id && item.title !== poster.title
+	);
 	const year = poster.year;
 	const near =
 		year == null

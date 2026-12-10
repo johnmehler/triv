@@ -3,6 +3,7 @@ import { POSTERS, makeChoices, pickPosters, type ChoiceSet, type Poster } from '
 import {
 	pointsForCorrect,
 	type AnswerRecord,
+	type DeckCategory,
 	type RevealResult,
 	type RoomSettings,
 	type Standing,
@@ -57,7 +58,12 @@ const MAX_NAME_LEN = 16;
 
 const POSTER_BY_ID = new Map<string, Poster>(POSTERS.map((poster) => [poster.id, poster]));
 
-const DEFAULT_SETTINGS: RoomSettings = { questionCount: 8, timePerQuestionMs: 20_000 };
+const DEFAULT_SETTINGS: RoomSettings = { questionCount: 8, timePerQuestionMs: 20_000, category: 'all' };
+
+function clampCategory(raw: unknown): DeckCategory {
+	if (raw === 'movie' || raw === 'album' || raw === 'all') return raw;
+	return 'all';
+}
 
 function clampSettings(raw: unknown): RoomSettings {
 	const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -70,6 +76,7 @@ function clampSettings(raw: unknown): RoomSettings {
 		timePerQuestionMs: Number.isFinite(timePerQuestionMs)
 			? Math.min(60_000, Math.max(5_000, timePerQuestionMs))
 			: DEFAULT_SETTINGS.timePerQuestionMs,
+		category: clampCategory(s.category),
 	};
 }
 
@@ -91,8 +98,8 @@ function publicPlayer(p: RoomPlayer) {
 }
 
 function publicPoster(poster: Poster, reveal: boolean) {
-	if (!reveal) return { id: poster.id, src: poster.src };
-	return { id: poster.id, src: poster.src, title: poster.title, year: poster.year };
+	if (!reveal) return { id: poster.id, kind: poster.kind, src: poster.src };
+	return { id: poster.id, kind: poster.kind, src: poster.src, title: poster.title, year: poster.year };
 }
 
 function standingsOf(room: RoomState): Standing[] {
@@ -497,7 +504,7 @@ export class TriviaRoom extends DurableObject<Env> {
 					return;
 				}
 
-				const picked = pickPosters(room.settings.questionCount);
+				const picked = pickPosters(room.settings.questionCount, room.settings.category ?? 'all');
 				room.questionIds = picked.map((poster) => poster.id);
 				room.choiceSets = [];
 				for (const p of Object.values(room.players)) {

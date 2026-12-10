@@ -1,13 +1,16 @@
 <script lang="ts">
+	import type { DeckCategory } from '../../../shared/types';
 	import type { SavedRoom } from '../net';
 	import Icon from './Icon.svelte';
 
 	interface Props {
 		name: string;
+		category: DeckCategory;
 		questionCount: number;
 		timePerQuestion: number;
 		savedRoom: SavedRoom | null;
 		onName: (v: string) => void;
+		onCategory: (v: DeckCategory) => void;
 		onQuestionCount: (v: number) => void;
 		onTimePerQuestion: (v: number) => void;
 		onSolo: () => void;
@@ -19,10 +22,12 @@
 
 	let {
 		name,
+		category,
 		questionCount,
 		timePerQuestion,
 		savedRoom,
 		onName,
+		onCategory,
 		onQuestionCount,
 		onTimePerQuestion,
 		onSolo,
@@ -34,14 +39,19 @@
 
 	let joinCode = $state('');
 
+	const categoryOptions: { value: DeckCategory; label: string }[] = [
+		{ value: 'all', label: 'Mixed' },
+		{ value: 'movie', label: 'Movies' },
+		{ value: 'album', label: 'Albums' }
+	];
 	const countOptions = [5, 8, 12];
 	const timeOptions = [15, 20, 30, 45];
 </script>
 
 <section class="menu-hero">
-	<h1 class="menu-title">Name that poster</h1>
+	<h1 class="menu-title">Name that cover</h1>
 	<p class="menu-lead">
-		A movie poster starts as a blur and sharpens on a clock. Pick one title. It locks, and the points run down to zero with the clock.
+		A movie poster or album cover starts as a blur and sharpens on a clock. Pick one title. It locks, and the points run down to zero with the clock.
 	</p>
 </section>
 
@@ -79,7 +89,24 @@
 		</div>
 
 		<div class="field">
-			<span class="field-label" id="triv-count-label">Posters</span>
+			<span class="field-label" id="triv-deck-label">Deck</span>
+			<div class="seg-group" role="group" aria-labelledby="triv-deck-label">
+				{#each categoryOptions as opt (opt.value)}
+					<button
+						type="button"
+						class="seg-btn"
+						class:active={category === opt.value}
+						aria-pressed={category === opt.value}
+						onclick={() => onCategory(opt.value)}
+					>
+						{opt.label}
+					</button>
+				{/each}
+			</div>
+		</div>
+
+		<div class="field">
+			<span class="field-label" id="triv-count-label">Rounds</span>
 			<div class="seg-group" role="group" aria-labelledby="triv-count-label">
 				{#each countOptions as n (n)}
 					<button

@@ -1,11 +1,12 @@
-import { makeChoices, pickPosters, type ChoiceSet, type Poster } from '../../../shared/posters';
-import { pointsForCorrect } from '../../../shared/types';
+import { makeChoices, pickPosters, type ChoiceSet, type Poster, type PosterKind } from '../../../shared/posters';
+import { pointsForCorrect, type DeckCategory } from '../../../shared/types';
 
 export type LocalMode = 'solo' | 'ai';
 
 export interface LocalSettings {
 	questionCount: number;
 	timePerQuestionMs: number;
+	category?: DeckCategory;
 }
 
 export interface LocalReveal {
@@ -28,7 +29,7 @@ export interface LocalSnapshot {
 	phase: 'question' | 'reveal' | 'over';
 	index: number;
 	total: number;
-	poster: { id: string; src: string } | null;
+	poster: { id: string; src: string; kind: PosterKind } | null;
 	choices: string[];
 	selected: number | null;
 	/** Set once the poster is revealed. */
@@ -99,7 +100,7 @@ export class LocalGame {
 	}
 
 	start(): void {
-		this.posters = pickPosters(this.settings.questionCount);
+		this.posters = pickPosters(this.settings.questionCount, this.settings.category ?? 'all');
 		this.index = -1;
 		this.state = {
 			...this.state,
@@ -167,7 +168,7 @@ export class LocalGame {
 		this.round = makeChoices(poster);
 		this.state.phase = 'question';
 		this.state.index = this.index;
-		this.state.poster = { id: poster.id, src: poster.src };
+		this.state.poster = { id: poster.id, src: poster.src, kind: poster.kind };
 		this.state.choices = [...this.round.choices];
 		this.state.selected = null;
 		this.state.answer = null;

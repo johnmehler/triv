@@ -29,6 +29,13 @@
 	}
 
 	const connectedCount = $derived(players.filter((p) => p.connected).length);
+	const deckLabel = $derived(
+		settings.category === 'movie'
+			? 'Movies'
+			: settings.category === 'album'
+				? 'Albums'
+				: 'Movies & albums'
+	);
 </script>
 
 <div class="lobby-wrap">
@@ -45,7 +52,7 @@
 		</div>
 
 		<p class="lobby-meta">
-			{settings.questionCount} posters · {settings.timePerQuestionMs / 1000}s to sharpen · {players.length}/6 players
+			{deckLabel} · {settings.questionCount} rounds · {settings.timePerQuestionMs / 1000}s to sharpen · {players.length}/6 players
 		</p>
 
 		<div class="roster-section">
