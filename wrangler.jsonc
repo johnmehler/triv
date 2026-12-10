@@ -3,6 +3,13 @@
   "name": "triv",
   "main": "worker/index.ts",
   "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "triv.johnmehler.io",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

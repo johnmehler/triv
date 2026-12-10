@@ -50,11 +50,16 @@ export function clearSavedRoom(): void {
 	}
 }
 
-const WORKER_HOST = 'triv.bogged.workers.dev';
+const WORKER_HOST = 'triv.johnmehler.io';
 
 function isSameOriginWorker(): boolean {
 	const host = window.location.hostname;
-	return host === 'localhost' || host === '127.0.0.1' || host.endsWith('.workers.dev');
+	return (
+		host === 'localhost' ||
+		host === '127.0.0.1' ||
+		host === 'triv.johnmehler.io' ||
+		host.endsWith('.workers.dev')
+	);
 }
 
 function apiUrl(path: string): string {

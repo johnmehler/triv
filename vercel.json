@@ -27,11 +27,11 @@
   "rewrites": [
     {
       "source": "/api/rooms",
-      "destination": "https://triv.bogged.workers.dev/api/rooms"
+      "destination": "https://triv.johnmehler.io/api/rooms"
     },
     {
       "source": "/ws",
-      "destination": "https://triv.bogged.workers.dev/ws"
+      "destination": "https://triv.johnmehler.io/ws"
     },
     {
       "source": "/((?!api/).*)",
