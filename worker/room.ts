@@ -505,6 +505,10 @@ export class TriviaRoom extends DurableObject<Env> {
 				}
 
 				const picked = pickPosters(room.settings.questionCount, room.settings.category ?? 'all');
+				if (picked.length === 0) {
+					ws.send(JSON.stringify({ type: 'error', message: 'No posters available for this deck.' }));
+					return;
+				}
 				room.questionIds = picked.map((poster) => poster.id);
 				room.choiceSets = [];
 				for (const p of Object.values(room.players)) {

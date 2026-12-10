@@ -1,10 +1,13 @@
 /** Starting Gaussian standard deviation, in pixels of the 480-wide frame. */
 export const MAX_SIGMA = 36;
 
-/** 0 at the first instant, 1 when the clock runs out. Linear, so the blur falls at a constant rate. */
+/** Stop timer-driven unblurring at 90% (10% from completion) until reveal or a correct guess. */
+export const MAX_REVEAL_PROGRESS = 0.9;
+
+/** 0 at the first instant, {@link MAX_REVEAL_PROGRESS} when the clock runs out. Linear, so the blur falls at a constant rate. */
 export function revealProgress(elapsedMs: number, durationMs: number): number {
-	if (durationMs <= 0) return 1;
-	return Math.min(1, Math.max(0, elapsedMs / durationMs));
+	if (durationMs <= 0) return MAX_REVEAL_PROGRESS;
+	return Math.min(MAX_REVEAL_PROGRESS, Math.max(0, elapsedMs / durationMs));
 }
 
 /** Gaussian std deviation for this moment. `progress` 0 is fully blurred, 1 is sharp. */
