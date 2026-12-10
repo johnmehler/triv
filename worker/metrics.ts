@@ -11,7 +11,7 @@ const RATE_LIMIT_MAX_REQUESTS = 60;
 const RATE_LIMIT_MAX_KEYS = 2000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ALLOWED_MODES = new Set(['solo', 'ai', 'online']);
+const ALLOWED_MODES = new Set(['solo', 'ai', 'online', 'daily', 'traditional', 'elimination']);
 const ALLOWED_WINNERS = new Set(['player', 'opponent', 'tie']);
 
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();

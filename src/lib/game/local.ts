@@ -1,5 +1,6 @@
 import { makeChoices, pickPosters, type ChoiceSet, type Poster, type PosterKind } from '../../../shared/posters';
-import { pointsForCorrect, type DeckCategory } from '../../../shared/types';
+import { pickQuestions } from '../../../shared/questions';
+import { pointsForCorrect, type DeckCategory, type TriviaQuestion } from '../../../shared/types';
 
 export type LocalMode = 'solo' | 'ai';
 
@@ -12,6 +13,7 @@ export interface LocalSettings {
 export interface LocalReveal {
 	title: string;
 	year: number | null;
+	fact: string | null;
 	myCorrect: boolean;
 	myPoints: number;
 	aiCorrect: boolean | null;
@@ -27,12 +29,14 @@ export interface LocalStanding {
 
 export interface LocalSnapshot {
 	phase: 'question' | 'reveal' | 'over';
+	contentKind: 'poster' | 'trivia';
 	index: number;
 	total: number;
 	poster: { id: string; src: string; kind: PosterKind } | null;
+	trivia: { id: string; category: string; question: string; fact?: string | null } | null;
 	choices: string[];
 	selected: number | null;
-	/** Set once the poster is revealed. */
+	/** Set once the round is revealed. */
 	answer: number | null;
 	startedTs: number;
 	deadlineTs: number;
@@ -57,8 +61,22 @@ interface AiPlan {
 	respondAt: number;
 }
 
+function shuffleQuestionChoices(q: TriviaQuestion): ChoiceSet {
+	const indexed = q.choices.map((text, idx) => ({ text, isAnswer: idx === q.answer }));
+	for (let i = indexed.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+	}
+	return {
+		choices: indexed.map((m) => m.text) as ChoiceSet['choices'],
+		answer: indexed.findIndex((m) => m.isAnswer)
+	};
+}
+
 export class LocalGame {
 	private posters: Poster[] = [];
+	private questions: TriviaQuestion[] = [];
+	private contentKind: 'poster' | 'trivia' = 'poster';
 	private index = -1;
 	private mode: LocalMode;
 	private settings: LocalSettings;
@@ -72,9 +90,11 @@ export class LocalGame {
 
 	state: LocalSnapshot = {
 		phase: 'question',
+		contentKind: 'poster',
 		index: -1,
 		total: 0,
 		poster: null,
+		trivia: null,
 		choices: [],
 		selected: null,
 		answer: null,
@@ -100,14 +120,24 @@ export class LocalGame {
 	}
 
 	start(): void {
-		this.posters = pickPosters(this.settings.questionCount, this.settings.category ?? 'all');
+		const isTrivia = this.settings.category === 'trivia';
+		this.contentKind = isTrivia ? 'trivia' : 'poster';
+		if (isTrivia) {
+			this.questions = pickQuestions(this.settings.questionCount);
+			this.posters = [];
+		} else {
+			this.posters = pickPosters(this.settings.questionCount, this.settings.category ?? 'all');
+			this.questions = [];
+		}
 		this.index = -1;
 		this.state = {
 			...this.state,
 			phase: 'question',
+			contentKind: this.contentKind,
 			index: -1,
-			total: this.posters.length,
+			total: isTrivia ? this.questions.length : this.posters.length,
 			poster: null,
+			trivia: null,
 			choices: [],
 			selected: null,
 			answer: null,
@@ -139,10 +169,6 @@ export class LocalGame {
 		this.revealNow();
 	}
 
-	private current(): Poster | null {
-		return this.posters[this.index] ?? null;
-	}
-
 	private clearTimers(): void {
 		if (this.timeoutId) clearTimeout(this.timeoutId);
 		if (this.revealId) clearTimeout(this.revealId);
@@ -157,18 +183,29 @@ export class LocalGame {
 		this.clearTimers();
 		this.answered = false;
 
-		const poster = this.current();
-		if (!poster) {
+		const total = this.contentKind === 'trivia' ? this.questions.length : this.posters.length;
+		if (this.index >= total) {
 			this.finish();
 			return;
 		}
 
 		const now = Date.now();
 		const duration = this.settings.timePerQuestionMs;
-		this.round = makeChoices(poster);
+
+		if (this.contentKind === 'trivia') {
+			const q = this.questions[this.index];
+			this.round = shuffleQuestionChoices(q);
+			this.state.poster = null;
+			this.state.trivia = { id: q.id, category: q.category, question: q.question, fact: null };
+		} else {
+			const poster = this.posters[this.index];
+			this.round = makeChoices(poster);
+			this.state.poster = { id: poster.id, src: poster.src, kind: poster.kind };
+			this.state.trivia = null;
+		}
+
 		this.state.phase = 'question';
 		this.state.index = this.index;
-		this.state.poster = { id: poster.id, src: poster.src, kind: poster.kind };
 		this.state.choices = [...this.round.choices];
 		this.state.selected = null;
 		this.state.answer = null;
@@ -231,9 +268,6 @@ export class LocalGame {
 		if (this.timeoutId) clearTimeout(this.timeoutId);
 		if (this.aiTimer) clearTimeout(this.aiTimer);
 
-		const poster = this.current();
-		if (!poster) return;
-
 		const now = Date.now();
 		let aiCorrect: boolean | null = null;
 		let aiPoints: number | null = null;
@@ -253,14 +287,34 @@ export class LocalGame {
 
 		this.state.phase = 'reveal';
 		this.state.answer = this.round?.answer ?? null;
-		this.state.reveal = {
-			title: poster.title,
-			year: poster.year,
-			myCorrect: this.state.correct,
-			myPoints: this.state.points,
-			aiCorrect,
-			aiPoints
-		};
+
+		if (this.contentKind === 'trivia') {
+			const q = this.questions[this.index];
+			const ansText = this.round?.choices[this.round.answer] ?? '';
+			if (this.state.trivia) {
+				this.state.trivia = { ...this.state.trivia, fact: q.fact ?? null };
+			}
+			this.state.reveal = {
+				title: ansText,
+				year: null,
+				fact: q.fact ?? null,
+				myCorrect: this.state.correct,
+				myPoints: this.state.points,
+				aiCorrect,
+				aiPoints
+			};
+		} else {
+			const poster = this.posters[this.index];
+			this.state.reveal = {
+				title: poster.title,
+				year: poster.year,
+				fact: null,
+				myCorrect: this.state.correct,
+				myPoints: this.state.points,
+				aiCorrect,
+				aiPoints
+			};
+		}
 
 		this.revealId = setTimeout(() => this.next(), REVEAL_MS);
 		this.onChange();
@@ -269,6 +323,7 @@ export class LocalGame {
 	private finish(): void {
 		this.state.phase = 'over';
 		this.state.poster = null;
+		this.state.trivia = null;
 		this.state.reveal = null;
 
 		const standings: LocalStanding[] = [

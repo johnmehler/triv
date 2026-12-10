@@ -1,7 +1,7 @@
 const PLAYER_ID_COOKIE = 'triv_anon_id';
 const SESSION_ID_KEY = 'triv_metrics_session_id';
 
-export type GameMode = 'solo' | 'ai' | 'online';
+export type GameMode = 'solo' | 'ai' | 'online' | 'daily' | 'traditional' | 'elimination';
 
 interface RunStartParams {
 	gameMode: GameMode;

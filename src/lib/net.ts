@@ -1,12 +1,7 @@
-import type { RoomSettings } from '../../shared/types';
+import type { RoomPlayerPublic, RoomSettings, TeamPublic } from '../../shared/types';
 
-export interface RoomPlayerInfo {
-	id: string;
-	name: string;
-	score: number;
-	correct: number;
-	connected: boolean;
-}
+export type RoomPlayerInfo = RoomPlayerPublic;
+export type { TeamPublic };
 
 export interface ServerMessage {
 	type: string;

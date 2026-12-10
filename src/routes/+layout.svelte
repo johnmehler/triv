@@ -21,7 +21,7 @@
 			</span>
 			<span class="brand-wordmark">triv</span>
 		</a>
-		<span class="topbar-meta">{POSTER_COUNT} posters · guess before it sharpens</span>
+		<span class="topbar-meta">Daily trivia · {POSTER_COUNT} covers · Live multiplayer</span>
 	</header>
 
 	<main class="main">
