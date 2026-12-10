@@ -26,14 +26,6 @@
   ],
   "rewrites": [
     {
-      "source": "/api/rooms",
-      "destination": "https://triv.johnmehler.io/api/rooms"
-    },
-    {
-      "source": "/ws",
-      "destination": "https://triv.johnmehler.io/ws"
-    },
-    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
