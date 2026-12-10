@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { SavedRoom } from '../net';
+	import Icon from './Icon.svelte';
 
 	interface Props {
 		name: string;
@@ -37,80 +38,270 @@
 	const timeOptions = [10, 15, 20, 30];
 </script>
 
-<div class="triv-card">
-	<label class="triv-label" for="triv-name">Your name</label>
-	<input
-		id="triv-name"
-		class="triv-input"
-		type="text"
-		maxlength="16"
-		placeholder="Player"
-		value={name}
-		oninput={(e) => onName(e.currentTarget.value)}
-	/>
+<section class="menu-hero">
+	<h1 class="menu-title">Fast timed trivia</h1>
+	<p class="menu-lead">
+		Test your recall across science, history, geography, and culture — solo, against the CPU, or in a live room.
+	</p>
+</section>
 
-	<div class="triv-row">
-		<div>
-			<label class="triv-label" for="triv-count">Questions</label>
-			<select
-				id="triv-count"
-				class="triv-input"
-				value={questionCount}
-				onchange={(e) => onQuestionCount(Number(e.currentTarget.value))}
-			>
+{#if savedRoom}
+	<div class="resume-bar">
+		<div class="resume-copy">
+			<span class="resume-label">Active session</span>
+			<span class="resume-room">Room {savedRoom.roomId} · {savedRoom.name}</span>
+		</div>
+		<button class="btn btn-primary" onclick={onResume}>
+			<span>Rejoin room</span>
+			<Icon name="arrow-right" size={16} />
+		</button>
+	</div>
+{/if}
+
+<div class="menu-grid">
+	<section class="sheet menu-panel" aria-labelledby="setup-heading">
+		<div class="panel-head">
+			<h2 id="setup-heading" class="panel-title">Practice &amp; round rules</h2>
+			<p class="panel-sub">Applies to solo, CPU, and hosted rooms</p>
+		</div>
+
+		<div class="field">
+			<label class="field-label" for="triv-name">Display name</label>
+			<input
+				id="triv-name"
+				class="input"
+				type="text"
+				maxlength="16"
+				placeholder="Player"
+				value={name}
+				oninput={(e) => onName(e.currentTarget.value)}
+			/>
+		</div>
+
+		<div class="field">
+			<span class="field-label" id="triv-count-label">Questions per round</span>
+			<div class="seg-group" role="group" aria-labelledby="triv-count-label">
 				{#each countOptions as n (n)}
-					<option value={n}>{n}</option>
+					<button
+						type="button"
+						class="seg-btn"
+						class:active={questionCount === n}
+						aria-pressed={questionCount === n}
+						onclick={() => onQuestionCount(n)}
+					>
+						{n}
+					</button>
 				{/each}
-			</select>
+			</div>
 		</div>
-		<div>
-			<label class="triv-label" for="triv-time">Seconds / question</label>
-			<select
-				id="triv-time"
-				class="triv-input"
-				value={timePerQuestion}
-				onchange={(e) => onTimePerQuestion(Number(e.currentTarget.value))}
-			>
+
+		<div class="field">
+			<span class="field-label" id="triv-time-label">Seconds per question</span>
+			<div class="seg-group" role="group" aria-labelledby="triv-time-label">
 				{#each timeOptions as s (s)}
-					<option value={s}>{s}s</option>
+					<button
+						type="button"
+						class="seg-btn"
+						class:active={timePerQuestion === s}
+						aria-pressed={timePerQuestion === s}
+						onclick={() => onTimePerQuestion(s)}
+					>
+						{s}s
+					</button>
 				{/each}
-			</select>
+			</div>
 		</div>
-	</div>
 
-	{#if savedRoom}
-		<button class="triv-btn triv-btn-primary" onclick={onResume}>
-			Resume game — room {savedRoom.roomId}
+		<div class="action-pair">
+			<button class="btn btn-ink" onclick={onSolo}>
+				<Icon name="play" size={16} />
+				<span>Play solo</span>
+			</button>
+			<button class="btn" onclick={onAi}>
+				<Icon name="cpu" size={16} />
+				<span>Play vs CPU</span>
+			</button>
+		</div>
+	</section>
+
+	<section class="sheet menu-panel menu-panel-online" aria-labelledby="online-heading">
+		<div class="panel-head">
+			<h2 id="online-heading" class="panel-title">Live multiplayer</h2>
+			<p class="panel-sub">Shared timer and live standings for up to 6 players</p>
+		</div>
+
+		<button class="btn btn-primary btn-full" onclick={onHost}>
+			<Icon name="users" size={16} />
+			<span>Host a room</span>
 		</button>
-	{/if}
 
-	<button class="triv-btn" onclick={onSolo}>Play solo</button>
-	<button class="triv-btn" onclick={onAi}>Play vs CPU</button>
+		<div class="divider">
+			<span>or join with a code</span>
+		</div>
 
-	<div class="triv-row" style="margin-top: 18px">
-		<button class="triv-btn triv-btn-primary" onclick={onHost} style="margin-top: 0">Host a room</button>
-	</div>
-
-	<label class="triv-label" for="triv-join">Or join with a code</label>
-	<div class="triv-row">
-		<input
-			id="triv-join"
-			class="triv-input"
-			style="text-transform: uppercase"
-			maxlength="8"
-			placeholder="TRV42"
-			bind:value={joinCode}
-			onkeydown={(e) => {
-				if (e.key === 'Enter' && joinCode.trim()) onJoin(joinCode.trim());
+		<form
+			class="join-form"
+			onsubmit={(e) => {
+				e.preventDefault();
+				if (joinCode.trim()) onJoin(joinCode.trim());
 			}}
-		/>
-		<button
-			class="triv-btn"
-			style="flex: 0 0 auto; width: auto; padding: 11px 20px"
-			disabled={!joinCode.trim()}
-			onclick={() => onJoin(joinCode.trim())}
 		>
-			Join
-		</button>
-	</div>
+			<label class="field-label" for="triv-join">Room code</label>
+			<div class="join-row">
+				<input
+					id="triv-join"
+					class="input input-mono"
+					maxlength="8"
+					placeholder="TRV42"
+					bind:value={joinCode}
+				/>
+				<button type="submit" class="btn" disabled={!joinCode.trim()}>
+					<span>Join</span>
+					<Icon name="arrow-right" size={16} />
+				</button>
+			</div>
+		</form>
+	</section>
 </div>
+
+<style>
+	.menu-hero {
+		margin: 8px 0 28px;
+		max-width: 58ch;
+	}
+
+	.menu-title {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: clamp(32px, 5vw, 44px);
+		font-weight: 500;
+		line-height: 1.08;
+		letter-spacing: -0.025em;
+		color: var(--ink);
+	}
+
+	.menu-lead {
+		margin: 10px 0 0;
+		font-size: 16px;
+		line-height: 1.5;
+		color: var(--ink-2);
+	}
+
+	.resume-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		padding: 14px 18px;
+		margin-bottom: 20px;
+		border-radius: var(--radius-card);
+		border: 1px solid var(--line-strong);
+		background: var(--surface);
+		box-shadow: var(--shadow-card);
+	}
+
+	.resume-copy {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.resume-label {
+		font-size: 12px;
+		color: var(--ink-3);
+	}
+
+	.resume-room {
+		font-size: 15px;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.menu-grid {
+		display: grid;
+		grid-template-columns: 1.15fr 0.85fr;
+		gap: 20px;
+		align-items: start;
+	}
+
+	.menu-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+	}
+
+	.panel-head {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.panel-title {
+		margin: 0;
+		font-size: 17px;
+		font-weight: 500;
+		letter-spacing: -0.01em;
+		color: var(--ink);
+	}
+
+	.panel-sub {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-3);
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.action-pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 10px;
+		padding-top: 4px;
+	}
+
+	.divider {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		font-size: 13px;
+		color: var(--ink-3);
+	}
+
+	.divider::before,
+	.divider::after {
+		content: '';
+		flex: 1;
+		height: 1px;
+		background: var(--line);
+	}
+
+	.join-form {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.join-row {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 10px;
+	}
+
+	@media (max-width: 760px) {
+		.menu-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (max-width: 480px) {
+		.resume-bar {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.action-pair {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

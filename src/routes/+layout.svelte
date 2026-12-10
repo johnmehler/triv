@@ -5,10 +5,25 @@
 	let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="triv-app">
-	<header class="triv-header">
-		<span class="triv-logo">TRIV</span>
-		<span class="triv-tagline">daily trivia, no flash required</span>
+<div class="shell">
+	<header class="topbar">
+		<a class="brand" href="/">
+			<span class="brand-mark" aria-hidden="true">
+				<svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+					<path
+						d="M5 6h14M12 6v13"
+						stroke="#f6f3ec"
+						stroke-width="2.5"
+						stroke-linecap="round"
+					/>
+				</svg>
+			</span>
+			<span class="brand-wordmark">triv</span>
+		</a>
+		<span class="topbar-meta">80 questions · solo, CPU, or live rooms</span>
 	</header>
-	{@render children()}
+
+	<main class="main">
+		{@render children()}
+	</main>
 </div>

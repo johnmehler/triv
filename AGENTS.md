@@ -13,7 +13,7 @@ Trivia game served at `https://triv.johnmehler.io` — same architecture as `gam
 ## Run / verify
 
 - Dev: `npm run dev` — Vite on :5173 + `wrangler dev` on :8787 (vite proxies `/api` and `/ws` to it).
-- Build: `npm run build` → static output in `build/` (adapter-static, `pages`/`assets` both `build`, fallback `index.html`).
+- Build: `npm run build` → static output in `dist/` (adapter-static, `pages`/`assets` both `dist`, fallback `index.html`).
 - Typecheck app: `npm run check`. Typecheck worker: `npx tsc -p worker/tsconfig.json`.
 - WS smoke test (needs `wrangler dev` running): `node scripts/smoke.mjs` — plays a full 2-player game.
 

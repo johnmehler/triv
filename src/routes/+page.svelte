@@ -558,10 +558,10 @@
 
 {#if screen === 'menu'}
 	{#if menuError}
-		<p class="triv-muted triv-center" style="color: var(--bad)">{menuError}</p>
+		<div class="notice error" role="alert">{menuError}</div>
 	{/if}
 	{#if connecting}
-		<p class="triv-muted triv-center">Connecting…</p>
+		<div class="notice">Connecting to room…</div>
 	{/if}
 	<Menu
 		{name}
@@ -579,10 +579,10 @@
 	/>
 {:else if screen === 'local' && localSnap}
 	{#if localSnap.phase === 'over' && localSnap.standings}
-		<Results standings={localSnap.standings} title={localMode === 'ai' ? 'Game over' : 'Well played!'}>
+		<Results standings={localSnap.standings} title={localMode === 'ai' ? 'Match complete' : 'Round complete'}>
 			{#snippet actions()}
-				<button class="triv-btn triv-btn-primary" onclick={localAgain}>Play again</button>
-				<button class="triv-btn" onclick={quitLocal}>Back to menu</button>
+				<button class="btn btn-primary btn-full" onclick={localAgain}>Play again</button>
+				<button class="btn btn-full" onclick={quitLocal}>Back to menu</button>
 			{/snippet}
 		</Results>
 	{:else if localSnap.question}
@@ -619,11 +619,12 @@
 			index={localSnap.index}
 			total={localSnap.total}
 			onAnswer={localAnswer}
+			onQuit={quitLocal}
 		/>
 	{/if}
 {:else if screen === 'online' && online}
 	{#if menuError}
-		<p class="triv-muted triv-center" style="color: var(--bad)">{menuError}</p>
+		<div class="notice error" role="alert">{menuError}</div>
 	{/if}
 	{#if online.phase === 'lobby'}
 		<Lobby
@@ -636,14 +637,16 @@
 			onLeave={leaveRoom}
 		/>
 	{:else if online.phase === 'over' && online.standings}
-		<Results standings={online.standings} title="Game over">
+		<Results standings={online.standings} title="Match complete">
 			{#snippet actions()}
 				{#if online?.isHost}
-					<button class="triv-btn triv-btn-primary" onclick={onlineRematch}>Back to lobby</button>
+					<button class="btn btn-primary btn-full" onclick={onlineRematch}>Back to lobby</button>
 				{:else}
-					<p class="triv-muted triv-center">Waiting for the host to return to the lobby…</p>
+					<p style="margin: 0; text-align: center; font-size: 13px; color: var(--ink-3)">
+						Waiting for the host to return to the lobby…
+					</p>
 				{/if}
-				<button class="triv-btn" onclick={leaveRoom}>Leave room</button>
+				<button class="btn btn-full" onclick={leaveRoom}>Leave room</button>
 			{/snippet}
 		</Results>
 	{:else if online.question}

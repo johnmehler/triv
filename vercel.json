@@ -26,6 +26,14 @@
   ],
   "rewrites": [
     {
+      "source": "/api/rooms",
+      "destination": "https://triv.bogged.workers.dev/api/rooms"
+    },
+    {
+      "source": "/ws",
+      "destination": "https://triv.bogged.workers.dev/ws"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
