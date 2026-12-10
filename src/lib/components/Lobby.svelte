@@ -45,11 +45,11 @@
 		</div>
 
 		<p class="lobby-meta">
-			{settings.questionCount} questions · {settings.timePerQuestionMs / 1000}s per question · {players.length}/6 players
+			{settings.questionCount} posters · {settings.timePerQuestionMs / 1000}s to sharpen · {players.length}/6 players
 		</p>
 
 		<div class="roster-section">
-			<h2 class="roster-heading">Players in room</h2>
+			<h2 class="roster-heading">Who's here</h2>
 			<ul class="roster-list">
 				{#each players as p (p.id)}
 					<li class="roster-row">
@@ -74,13 +74,13 @@
 					onclick={onStart}
 				>
 					<Icon name="play" size={16} />
-					<span>Start match</span>
+					<span>Start the race</span>
 				</button>
 				{#if connectedCount < 2}
-					<p class="lobby-hint">Need at least 2 connected players to start</p>
+					<p class="lobby-hint">Wait for one more person.</p>
 				{/if}
 			{:else}
-				<p class="lobby-wait">Waiting for the host to start the match…</p>
+				<p class="lobby-wait">Waiting on the host.</p>
 			{/if}
 
 			<button class="btn btn-quiet btn-danger btn-full" onclick={onLeave}>

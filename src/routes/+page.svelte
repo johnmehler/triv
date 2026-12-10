@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import Lobby from '#lib/components/Lobby.svelte';
-	import Quiz from '#lib/components/Quiz.svelte';
+	import Race from '#lib/components/Race.svelte';
 	import Results from '#lib/components/Results.svelte';
 	import { LocalGame, type LocalSnapshot } from '#lib/game/local';
 	import { RoomClient, loadSavedRoom, saveRoom, clearSavedRoom, type RoomPlayerInfo, type ServerMessage, type SavedRoom } from '#lib/net';
@@ -23,17 +23,17 @@
 		settings: RoomSettings;
 		index: number;
 		total: number;
-		question: { category: string; question: string; choices: string[] } | null;
+		poster: { id: string; src: string; title?: string; year?: number | null } | null;
 		deadlineLocal: number;
 		timeMs: number;
-		myChoice: number | null;
+		locked: boolean;
+		correct: boolean;
+		points: number;
+		choices: string[];
+		selected: number | null;
+		answer: number | null;
 		reveal: {
-			correctIndex: number;
-			fact: string | null;
-			myChoice: number;
-			myCorrect: boolean;
-			myPoints: number;
-			others: { name: string; choice: number | null; correct: boolean; points: number }[];
+			others: { name: string; correct: boolean; points: number }[];
 		} | null;
 		answerProgress: { count: number; total: number } | null;
 		standings: {
@@ -52,8 +52,8 @@
 	let runStartTime = 0;
 
 	let name = $state('');
-	let questionCount = $state(10);
-	let timePerQuestion = $state(15);
+	let questionCount = $state(8);
+	let timePerQuestion = $state(20);
 	let savedRoom = $state<SavedRoom | null>(null);
 	let menuError = $state<string | null>(null);
 	let connecting = $state(false);
@@ -128,8 +128,8 @@
 		screen = 'menu';
 	}
 
-	function localAnswer(choice: number) {
-		localGame?.answer(choice);
+	function localChoose(choice: number) {
+		localGame?.choose(choice);
 	}
 
 	function localAgain() {
@@ -173,7 +173,6 @@
 						}))
 					: players;
 				const phase = (msg.phase as OnlineState['phase']) ?? 'lobby';
-				const q = msg.question as OnlineState['question'];
 				const deadlineTs = msg.questionDeadline as number | null;
 				const serverNow = msg.serverNow as number;
 				online = {
@@ -187,7 +186,7 @@
 					settings: (msg.settings as RoomSettings) ?? o.settings,
 					index: (msg.currentIndex as number) ?? o.index,
 					total: (msg.totalQuestions as number) ?? o.total,
-					question: q ?? null,
+					poster: (msg.poster as OnlineState['poster']) ?? null,
 					deadlineLocal:
 						phase === 'question' && deadlineTs && serverNow
 							? deadlineTs - serverNow + Date.now()
@@ -201,7 +200,12 @@
 							: phase === 'over'
 								? o.standings
 								: null,
-					myChoice: null,
+					locked: Boolean(msg.youLocked),
+					correct: Boolean(msg.youCorrect),
+					points: Number(msg.youPoints ?? 0),
+					choices: Array.isArray(msg.choices) ? (msg.choices as string[]) : [],
+					selected: typeof msg.youChoice === 'number' ? msg.youChoice : null,
+					answer: typeof msg.answer === 'number' ? msg.answer : null,
 					reveal: null,
 					answerProgress: null
 				};
@@ -256,16 +260,21 @@
 					players: (msg.players as RoomPlayerInfo[]) ?? o.players,
 					hostId: (msg.hostId as string | null) ?? o.hostId,
 					index: 0,
-					question: null,
+					poster: null,
 					reveal: null,
-					myChoice: null,
+					locked: false,
+					correct: false,
+					points: 0,
+					choices: [],
+					selected: null,
+					answer: null,
 					standings: null,
 					answerProgress: null
 				};
 				break;
 			}
 
-			case 'question': {
+			case 'poster': {
 				const deadlineTs = msg.deadlineTs as number;
 				const serverNow = msg.serverNow as number;
 				online = {
@@ -273,12 +282,28 @@
 					phase: 'question',
 					index: (msg.index as number) ?? 0,
 					total: (msg.total as number) ?? o.total,
-					question: msg.question as OnlineState['question'],
+					poster: msg.poster as OnlineState['poster'],
 					deadlineLocal: deadlineTs - serverNow + Date.now(),
 					timeMs: (msg.timeMs as number) ?? o.timeMs,
-					myChoice: null,
+					locked: false,
+					correct: false,
+					points: 0,
+					choices: Array.isArray(msg.choices) ? (msg.choices as string[]) : [],
+					selected: null,
+					answer: null,
 					reveal: null,
 					answerProgress: null
+				};
+				break;
+			}
+
+			case 'guess_result': {
+				online = {
+					...o,
+					locked: true,
+					correct: Boolean(msg.correct),
+					points: Number(msg.points ?? 0),
+					selected: typeof msg.choice === 'number' ? msg.choice : o.selected
 				};
 				break;
 			}
@@ -306,20 +331,20 @@
 				const mine = results.find((r) => r.playerId === o.playerId);
 				const others = results
 					.filter((r) => r.playerId !== o.playerId)
-					.map((r) => ({ name: r.name, choice: r.choice, correct: r.correct, points: r.points }));
-				// refresh scores into player list
+					.map((r) => ({ name: r.name, correct: r.correct, points: r.points }));
 				const scores = msg.scores as Record<string, { score: number; correct: number }> | undefined;
+				const revealed = msg.poster as OnlineState['poster'];
 				online = {
 					...o,
 					phase: 'reveal',
-					reveal: {
-						correctIndex: msg.correct as number,
-						fact: (msg.fact as string | null) ?? null,
-						myChoice: mine?.choice ?? -1,
-						myCorrect: mine?.correct ?? false,
-						myPoints: mine?.points ?? 0,
-						others
-					},
+					poster: revealed ?? o.poster,
+					locked: mine != null || o.locked,
+					correct: mine?.correct ?? o.correct,
+					points: mine?.points ?? o.points,
+					selected: mine?.choice ?? o.selected,
+					answer: typeof msg.answer === 'number' ? msg.answer : o.answer,
+					choices: Array.isArray(msg.choices) ? (msg.choices as string[]) : o.choices,
+					reveal: { others },
 					players: scores
 						? o.players.map((p) => ({
 								...p,
@@ -358,7 +383,7 @@
 					playerWon: winner === 'player' ? true : winner === 'opponent' ? false : null,
 					winner: winner as 'player' | 'opponent' | 'tie' | null
 				});
-				online = { ...o, phase: 'over', standings, question: null, reveal: null, answerProgress: null };
+				online = { ...o, phase: 'over', standings, poster: null, reveal: null, answerProgress: null };
 				break;
 			}
 
@@ -371,10 +396,15 @@
 					settings: (msg.settings as RoomSettings) ?? o.settings,
 					index: -1,
 					total: 0,
-					question: null,
+					poster: null,
 					reveal: null,
 					standings: null,
-					myChoice: null,
+					locked: false,
+					correct: false,
+					points: 0,
+					choices: [],
+					selected: null,
+					answer: null,
 					answerProgress: null
 				};
 				break;
@@ -426,10 +456,15 @@
 				settings: settings(),
 				index: -1,
 				total: 0,
-				question: null,
+				poster: null,
 				deadlineLocal: 0,
 				timeMs: timePerQuestion * 1000,
-				myChoice: null,
+				locked: false,
+				points: 0,
+				correct: false,
+				choices: [],
+				selected: null,
+				answer: null,
 				reveal: null,
 				answerProgress: null,
 				standings: null
@@ -457,10 +492,15 @@
 			settings: settings(),
 			index: -1,
 			total: 0,
-			question: null,
+			poster: null,
 			deadlineLocal: 0,
 			timeMs: timePerQuestion * 1000,
-			myChoice: null,
+			locked: false,
+			correct: false,
+			points: 0,
+			choices: [],
+			selected: null,
+			answer: null,
 			reveal: null,
 			answerProgress: null,
 			standings: null
@@ -489,10 +529,15 @@
 			settings: settings(),
 			index: -1,
 			total: 0,
-			question: null,
+			poster: null,
 			deadlineLocal: 0,
 			timeMs: timePerQuestion * 1000,
-			myChoice: null,
+			locked: false,
+			correct: false,
+			points: 0,
+			choices: [],
+			selected: null,
+			answer: null,
 			reveal: null,
 			answerProgress: null,
 			standings: null
@@ -541,10 +586,9 @@
 		leavingRoom = false;
 	}
 
-	function onlineAnswer(choice: number) {
-		if (!online || online.myChoice !== null) return;
-		online = { ...online, myChoice: choice };
-		client?.send({ type: 'answer', choice });
+	function onlineChoose(choice: number) {
+		if (!online || online.locked || online.phase !== 'question') return;
+		client?.send({ type: 'guess', choice });
 	}
 
 	function onlineStart() {
@@ -579,46 +623,41 @@
 	/>
 {:else if screen === 'local' && localSnap}
 	{#if localSnap.phase === 'over' && localSnap.standings}
-		<Results standings={localSnap.standings} title={localMode === 'ai' ? 'Match complete' : 'Round complete'}>
+		<Results standings={localSnap.standings} title="That's the race">
 			{#snippet actions()}
 				<button class="btn btn-primary btn-full" onclick={localAgain}>Play again</button>
 				<button class="btn btn-full" onclick={quitLocal}>Back to menu</button>
 			{/snippet}
 		</Results>
-	{:else if localSnap.question}
-		<Quiz
-			category={localSnap.question.category}
-			question={localSnap.question.question}
-			choices={[...localSnap.question.choices]}
-			phase={localSnap.phase === 'question' ? 'answering' : 'reveal'}
+	{:else if localSnap.poster}
+		<Race
+			src={localSnap.poster.src}
 			deadlineTs={localSnap.deadlineTs}
 			timeMs={localSnap.timeMs}
+			phase={localSnap.phase === 'question' ? 'answering' : 'reveal'}
+			locked={localSnap.locked}
+			correct={localSnap.correct}
+			points={localSnap.points}
+			choices={localSnap.choices}
 			selected={localSnap.selected}
-			reveal={
-				localSnap.reveal
-					? {
-							correctIndex: localSnap.reveal.correctIndex,
-							fact: localSnap.reveal.fact,
-							myChoice: localSnap.reveal.myChoice,
-							myCorrect: localSnap.reveal.myCorrect,
-							myPoints: localSnap.reveal.myPoints,
-							others:
-								localMode === 'ai' && localSnap.reveal.aiChoice !== null
-									? [
-											{
-												name: 'CPU',
-												choice: localSnap.reveal.aiChoice,
-												correct: localSnap.reveal.aiCorrect ?? false,
-												points: localSnap.reveal.aiPoints ?? 0
-											}
-										]
-									: []
-						}
-					: null
-			}
+			answer={localSnap.answer}
+			title={localSnap.reveal?.title ?? null}
+			year={localSnap.reveal?.year ?? null}
 			index={localSnap.index}
 			total={localSnap.total}
-			onAnswer={localAnswer}
+			rivalNote={localSnap.rivalNote}
+			others={
+				localMode === 'ai' && localSnap.reveal
+					? [
+							{
+								name: 'Computer',
+								correct: localSnap.reveal.aiCorrect ?? false,
+								points: localSnap.reveal.aiPoints ?? 0
+							}
+						]
+					: []
+			}
+			onChoose={localChoose}
 			onQuit={quitLocal}
 		/>
 	{/if}
@@ -637,32 +676,37 @@
 			onLeave={leaveRoom}
 		/>
 	{:else if online.phase === 'over' && online.standings}
-		<Results standings={online.standings} title="Match complete">
+		<Results standings={online.standings} title="That's the race">
 			{#snippet actions()}
 				{#if online?.isHost}
 					<button class="btn btn-primary btn-full" onclick={onlineRematch}>Back to lobby</button>
 				{:else}
 					<p style="margin: 0; text-align: center; font-size: 13px; color: var(--ink-3)">
-						Waiting for the host to return to the lobby…
+						Waiting on the host.
 					</p>
 				{/if}
 				<button class="btn btn-full" onclick={leaveRoom}>Leave room</button>
 			{/snippet}
 		</Results>
-	{:else if online.question}
-		<Quiz
-			category={online.question.category}
-			question={online.question.question}
-			choices={online.question.choices}
-			phase={online.phase === 'question' ? 'answering' : 'reveal'}
+	{:else if online.poster}
+		<Race
+			src={online.poster.src}
 			deadlineTs={online.deadlineLocal}
 			timeMs={online.timeMs}
-			selected={online.myChoice}
-			reveal={online.reveal}
+			phase={online.phase === 'question' ? 'answering' : 'reveal'}
+			locked={online.locked}
+			correct={online.correct}
+			points={online.points}
+			choices={online.choices}
+			selected={online.selected}
+			answer={online.answer}
+			title={online.phase === 'reveal' ? (online.poster.title ?? null) : null}
+			year={online.phase === 'reveal' ? (online.poster.year ?? null) : null}
 			index={online.index}
 			total={online.total}
 			answeredCount={online.answerProgress}
-			onAnswer={onlineAnswer}
+			others={online.phase === 'reveal' ? (online.reveal?.others ?? []) : []}
+			onChoose={onlineChoose}
 		/>
 	{/if}
 {/if}

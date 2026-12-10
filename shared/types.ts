@@ -44,11 +44,12 @@ export interface Standing {
 	correct: number;
 }
 
-export const BASE_POINTS = 100;
-export const SPEED_POINTS = 100;
+/** A snap at the start of the clock. The score then falls in a straight line to 0. */
+export const MAX_POINTS = 100;
 
-/** Points for a correct answer: 100 base + up to 100 speed bonus. */
+/** Share of the clock still left, from {@link MAX_POINTS} down to 0. */
 export function pointsForCorrect(elapsedMs: number, timeMs: number): number {
+	if (timeMs <= 0) return 0;
 	const remaining = Math.max(0, Math.min(1, 1 - elapsedMs / timeMs));
-	return BASE_POINTS + Math.round(SPEED_POINTS * remaining);
+	return Math.round(MAX_POINTS * remaining);
 }

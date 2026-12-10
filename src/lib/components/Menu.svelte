@@ -34,25 +34,25 @@
 
 	let joinCode = $state('');
 
-	const countOptions = [5, 10, 15];
-	const timeOptions = [10, 15, 20, 30];
+	const countOptions = [5, 8, 12];
+	const timeOptions = [15, 20, 30, 45];
 </script>
 
 <section class="menu-hero">
-	<h1 class="menu-title">Fast timed trivia</h1>
+	<h1 class="menu-title">Name that poster</h1>
 	<p class="menu-lead">
-		Test your recall across science, history, geography, and culture — solo, against the CPU, or in a live room.
+		A movie poster starts as a blur and sharpens on a clock. Pick one title. It locks, and the points run down to zero with the clock.
 	</p>
 </section>
 
 {#if savedRoom}
 	<div class="resume-bar">
 		<div class="resume-copy">
-			<span class="resume-label">Active session</span>
+			<span class="resume-label">Still in a room</span>
 			<span class="resume-room">Room {savedRoom.roomId} · {savedRoom.name}</span>
 		</div>
 		<button class="btn btn-primary" onclick={onResume}>
-			<span>Rejoin room</span>
+			<span>Jump back in</span>
 			<Icon name="arrow-right" size={16} />
 		</button>
 	</div>
@@ -61,12 +61,12 @@
 <div class="menu-grid">
 	<section class="sheet menu-panel" aria-labelledby="setup-heading">
 		<div class="panel-head">
-			<h2 id="setup-heading" class="panel-title">Practice &amp; round rules</h2>
-			<p class="panel-sub">Applies to solo, CPU, and hosted rooms</p>
+			<h2 id="setup-heading" class="panel-title">Set the race</h2>
+			<p class="panel-sub">Same clock whether you're alone or hosting</p>
 		</div>
 
 		<div class="field">
-			<label class="field-label" for="triv-name">Display name</label>
+			<label class="field-label" for="triv-name">Your name</label>
 			<input
 				id="triv-name"
 				class="input"
@@ -79,7 +79,7 @@
 		</div>
 
 		<div class="field">
-			<span class="field-label" id="triv-count-label">Questions per round</span>
+			<span class="field-label" id="triv-count-label">Posters</span>
 			<div class="seg-group" role="group" aria-labelledby="triv-count-label">
 				{#each countOptions as n (n)}
 					<button
@@ -96,7 +96,7 @@
 		</div>
 
 		<div class="field">
-			<span class="field-label" id="triv-time-label">Seconds per question</span>
+			<span class="field-label" id="triv-time-label">Seconds to sharpen</span>
 			<div class="seg-group" role="group" aria-labelledby="triv-time-label">
 				{#each timeOptions as s (s)}
 					<button
@@ -115,28 +115,28 @@
 		<div class="action-pair">
 			<button class="btn btn-ink" onclick={onSolo}>
 				<Icon name="play" size={16} />
-				<span>Play solo</span>
+				<span>Play alone</span>
 			</button>
 			<button class="btn" onclick={onAi}>
 				<Icon name="cpu" size={16} />
-				<span>Play vs CPU</span>
+				<span>Race the computer</span>
 			</button>
 		</div>
 	</section>
 
 	<section class="sheet menu-panel menu-panel-online" aria-labelledby="online-heading">
 		<div class="panel-head">
-			<h2 id="online-heading" class="panel-title">Live multiplayer</h2>
-			<p class="panel-sub">Shared timer and live standings for up to 6 players</p>
+			<h2 id="online-heading" class="panel-title">With other people</h2>
+			<p class="panel-sub">Up to six players, one poster, one clock</p>
 		</div>
 
 		<button class="btn btn-primary btn-full" onclick={onHost}>
 			<Icon name="users" size={16} />
-			<span>Host a room</span>
+			<span>Open a room</span>
 		</button>
 
 		<div class="divider">
-			<span>or join with a code</span>
+			<span>or use a code</span>
 		</div>
 
 		<form

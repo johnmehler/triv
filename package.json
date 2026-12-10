@@ -14,7 +14,8 @@
     "build": "vite build",
     "deploy": "npm run build && wrangler deploy",
     "preview": "vite preview",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "posters": "node scripts/install-posters.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261127.1",

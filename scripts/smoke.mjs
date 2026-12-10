@@ -56,16 +56,21 @@ async function main() {
 
 	let lastReveal = null;
 	for (let q = 0; q < 3; q++) {
-		const question = await nextMsg(host, 'question');
-		console.log(`q${question.index + 1}:`, question.question.question.slice(0, 50), '| deadline in', question.deadlineTs - question.serverNow, 'ms');
+		const poster = await nextMsg(host, 'poster', 15000);
+		console.log(
+			`poster ${poster.index + 1}:`,
+			poster.poster.id,
+			'| deadline in',
+			poster.deadlineTs - poster.serverNow,
+			'ms'
+		);
 
-		// Both players answer: host picks choice 0, guest picks the correct one is unknown — pick random wrong/right mix
-		host.ws.send(JSON.stringify({ type: 'answer', choice: (q * 7 + 1) % 4 }));
-		guest.ws.send(JSON.stringify({ type: 'answer', choice: (q * 5 + 2) % 4 }));
+		host.ws.send(JSON.stringify({ type: 'guess', choice: 0 }));
+		guest.ws.send(JSON.stringify({ type: 'guess', choice: 1 }));
 
-		lastReveal = await nextMsg(host, 'reveal');
-		console.log('  reveal correct =', lastReveal.correct, 'results =', lastReveal.results.length);
-		await sleep(4300); // wait out REVEAL_MS (4s) + margin for next question
+		lastReveal = await nextMsg(host, 'reveal', 15000);
+		console.log('  reveal title =', lastReveal.poster.title, 'results =', lastReveal.results.length);
+		await sleep(5300);
 	}
 
 	const over = await nextMsg(host, 'game_over');

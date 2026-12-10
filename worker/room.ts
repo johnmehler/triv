@@ -1,12 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
-import { QUESTION_BANK, pickQuestions } from '../shared/questions';
+import { POSTERS, makeChoices, pickPosters, type ChoiceSet, type Poster } from '../shared/posters';
 import {
 	pointsForCorrect,
 	type AnswerRecord,
 	type RevealResult,
 	type RoomSettings,
 	type Standing,
-	type TriviaQuestion,
 } from '../shared/types';
 
 export interface Env {
@@ -35,6 +34,8 @@ interface RoomState {
 	hostId: string | null;
 	phase: Phase;
 	questionIds: string[];
+	/** Parallel to the posters already sent. Same four titles for every player. */
+	choiceSets: ChoiceSet[];
 	currentIndex: number;
 	questionStartAt: number | null;
 	questionDeadline: number | null;
@@ -51,12 +52,12 @@ const MAX_PLAYERS = 6;
 const MIN_PLAYERS_TO_START = 2;
 const RECONNECT_GRACE_MS = 30_000;
 const ROOM_IDLE_TTL_MS = 60 * 60 * 1000;
-const REVEAL_MS = 4_000;
+const REVEAL_MS = 5_000;
 const MAX_NAME_LEN = 16;
 
-const QUESTION_BY_ID = new Map<string, TriviaQuestion>(QUESTION_BANK.map((q) => [q.id, q]));
+const POSTER_BY_ID = new Map<string, Poster>(POSTERS.map((poster) => [poster.id, poster]));
 
-const DEFAULT_SETTINGS: RoomSettings = { questionCount: 10, timePerQuestionMs: 15_000 };
+const DEFAULT_SETTINGS: RoomSettings = { questionCount: 8, timePerQuestionMs: 20_000 };
 
 function clampSettings(raw: unknown): RoomSettings {
 	const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -89,12 +90,9 @@ function publicPlayer(p: RoomPlayer) {
 	};
 }
 
-function publicQuestion(q: TriviaQuestion) {
-	return {
-		category: q.category,
-		question: q.question,
-		choices: q.choices,
-	};
+function publicPoster(poster: Poster, reveal: boolean) {
+	if (!reveal) return { id: poster.id, src: poster.src };
+	return { id: poster.id, src: poster.src, title: poster.title, year: poster.year };
 }
 
 function standingsOf(room: RoomState): Standing[] {
@@ -139,9 +137,9 @@ export class TriviaRoom extends DurableObject<Env> {
 		}
 	}
 
-	private currentQuestion(room: RoomState): TriviaQuestion | null {
+	private currentPoster(room: RoomState): Poster | null {
 		if (room.currentIndex < 0 || room.currentIndex >= room.questionIds.length) return null;
-		return QUESTION_BY_ID.get(room.questionIds[room.currentIndex]) ?? null;
+		return POSTER_BY_ID.get(room.questionIds[room.currentIndex]) ?? null;
 	}
 
 	private async scheduleNextAlarm(room: RoomState): Promise<void> {
@@ -172,7 +170,8 @@ export class TriviaRoom extends DurableObject<Env> {
 	}
 
 	private syncPayload(room: RoomState, player: RoomPlayer) {
-		const q = room.phase === 'question' || room.phase === 'reveal' ? this.currentQuestion(room) : null;
+		const poster = room.phase === 'question' || room.phase === 'reveal' ? this.currentPoster(room) : null;
+		const mine = room.currentIndex >= 0 ? player.answers[room.currentIndex] : undefined;
 		return {
 			type: 'room_sync',
 			roomId: room.id,
@@ -186,7 +185,13 @@ export class TriviaRoom extends DurableObject<Env> {
 			hostId: room.hostId,
 			currentIndex: room.currentIndex,
 			totalQuestions: room.questionIds.length,
-			question: q ? publicQuestion(q) : null,
+			poster: poster ? publicPoster(poster, room.phase === 'reveal') : null,
+			choices: room.choiceSets?.[room.currentIndex]?.choices ?? null,
+			answer: room.phase === 'reveal' ? (room.choiceSets?.[room.currentIndex]?.answer ?? null) : null,
+			youChoice: mine?.choice ?? null,
+			youLocked: Boolean(mine),
+			youCorrect: Boolean(mine?.correct),
+			youPoints: mine?.points ?? 0,
 			questionStartAt: room.questionStartAt,
 			questionDeadline: room.questionDeadline,
 			revealEndsAt: room.revealEndsAt,
@@ -200,18 +205,22 @@ export class TriviaRoom extends DurableObject<Env> {
 	}
 
 	private async sendQuestion(room: RoomState): Promise<void> {
-		const q = this.currentQuestion(room);
-		if (!q) return;
+		const poster = this.currentPoster(room);
+		if (!poster) return;
 		const now = Date.now();
+		const set = makeChoices(poster);
+		if (!room.choiceSets) room.choiceSets = [];
+		room.choiceSets[room.currentIndex] = set;
 		room.questionStartAt = now;
 		room.questionDeadline = now + room.settings.timePerQuestionMs;
 		room.revealEndsAt = null;
 
 		this.broadcast({
-			type: 'question',
+			type: 'poster',
 			index: room.currentIndex,
 			total: room.questionIds.length,
-			question: publicQuestion(q),
+			poster: publicPoster(poster, false),
+			choices: set.choices,
 			timeMs: room.settings.timePerQuestionMs,
 			deadlineTs: room.questionDeadline,
 			serverNow: now,
@@ -222,7 +231,7 @@ export class TriviaRoom extends DurableObject<Env> {
 
 	private async finalizeQuestion(room: RoomState): Promise<void> {
 		if (room.phase !== 'question') return;
-		const q = this.currentQuestion(room);
+		const poster = this.currentPoster(room);
 		const now = Date.now();
 		const idx = room.currentIndex;
 
@@ -250,8 +259,9 @@ export class TriviaRoom extends DurableObject<Env> {
 			type: 'reveal',
 			index: idx,
 			total: room.questionIds.length,
-			correct: q?.answer ?? 0,
-			fact: q?.fact ?? null,
+			poster: poster ? publicPoster(poster, true) : null,
+			answer: room.choiceSets?.[idx]?.answer ?? null,
+			choices: room.choiceSets?.[idx]?.choices ?? null,
 			results,
 			scores: Object.fromEntries(
 				Object.values(room.players).map((p) => [p.id, { score: p.score, correct: p.correctCount }])
@@ -328,6 +338,7 @@ export class TriviaRoom extends DurableObject<Env> {
 				hostId: null,
 				phase: 'lobby',
 				questionIds: [],
+				choiceSets: [],
 				currentIndex: -1,
 				questionStartAt: null,
 				questionDeadline: null,
@@ -486,8 +497,9 @@ export class TriviaRoom extends DurableObject<Env> {
 					return;
 				}
 
-				const picked = pickQuestions(room.settings.questionCount);
-				room.questionIds = picked.map((q) => q.id);
+				const picked = pickPosters(room.settings.questionCount);
+				room.questionIds = picked.map((poster) => poster.id);
+				room.choiceSets = [];
 				for (const p of Object.values(room.players)) {
 					p.score = 0;
 					p.correctCount = 0;
@@ -511,53 +523,53 @@ export class TriviaRoom extends DurableObject<Env> {
 				return;
 			}
 
-			case 'answer': {
+			case 'guess': {
 				if (room.phase !== 'question' || !room.questionDeadline) return;
 				const now = Date.now();
 				if (now > room.questionDeadline) return;
 
-				const q = this.currentQuestion(room);
-				if (!q) return;
+				const poster = this.currentPoster(room);
+				if (!poster) return;
 
 				const idx = room.currentIndex;
-				if (player.answers[idx]) return; // already answered
+				if (player.answers[idx]) return;
 
+				const set = room.choiceSets?.[idx];
 				const choice = Number(data.choice);
-				if (!Number.isInteger(choice) || choice < 0 || choice >= q.choices.length) return;
+				if (!set || !Number.isInteger(choice) || choice < 0 || choice >= set.choices.length) return;
 
 				const elapsed = Math.max(0, now - (room.questionStartAt ?? now));
-				const correct = choice === q.answer;
+				const correct = choice === set.answer;
 				const points = correct ? pointsForCorrect(elapsed, room.settings.timePerQuestionMs) : 0;
-
 				player.answers[idx] = {
 					choice,
 					correct,
 					points,
 					responseMs: elapsed,
 				};
-				player.score += points;
-				if (correct) player.correctCount += 1;
+				if (correct) {
+					player.score += points;
+					player.correctCount += 1;
+				}
 
 				const connectedIds = new Set(
 					Object.values(room.players)
 						.filter((p) => p.connected)
 						.map((p) => p.id)
 				);
-				const allAnswered = [...connectedIds].every((id) => room.players[id]?.answers[idx]);
+				const answeredCount = [...connectedIds].filter((id) => room.players[id]?.answers[idx]).length;
+				const allAnswered = answeredCount === connectedIds.size;
 
 				await this.saveRoom(room);
 
-				this.broadcast(
-					{
-						type: 'player_answered',
-						playerId: player.id,
-						name: player.name,
-						answeredCount: [...connectedIds].filter((id) => room.players[id]?.answers[idx])
-							.length,
-						total: connectedIds.size,
-					},
-					ws
-				);
+				ws.send(JSON.stringify({ type: 'guess_result', correct, points, choice }));
+				this.broadcast({
+					type: 'player_answered',
+					playerId: player.id,
+					name: player.name,
+					answeredCount,
+					total: connectedIds.size,
+				});
 
 				if (allAnswered) {
 					await this.finalizeQuestion(room);
@@ -578,6 +590,7 @@ export class TriviaRoom extends DurableObject<Env> {
 				}
 				room.phase = 'lobby';
 				room.questionIds = [];
+				room.choiceSets = [];
 				room.currentIndex = -1;
 				room.questionStartAt = null;
 				room.questionDeadline = null;

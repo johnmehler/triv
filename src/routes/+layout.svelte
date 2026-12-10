@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import type { Snippet } from 'svelte';
+	import { POSTER_COUNT } from '../../shared/posters';
 
 	let { children }: { children: Snippet } = $props();
 </script>
@@ -20,7 +21,7 @@
 			</span>
 			<span class="brand-wordmark">triv</span>
 		</a>
-		<span class="topbar-meta">80 questions · solo, CPU, or live rooms</span>
+		<span class="topbar-meta">{POSTER_COUNT} posters · guess before it sharpens</span>
 	</header>
 
 	<main class="main">
